@@ -666,7 +666,11 @@ function beep() {
     o.start(t0 + off); o.stop(t0 + off + 0.2);
   });
 }
+// Enciende la pantalla del kiosco (FullScreendy la deja en negro tras un rato sin uso).
+function wakeScreen() { try { if (window.fullscreendy && typeof window.fullscreendy.wake === 'function') window.fullscreendy.wake(); } catch (e) { /* sin kiosco */ } }
+setInterval(() => { if (S.ui.ring || (S.ui.sheet && S.ui.sheet.kind === 'voice')) wakeScreen(); }, 4000);
 function ring(title, label, alarm) {
+  wakeScreen();
   S.ui.ring = { title: title, label: label, alarm: alarm, since: Date.now() };
   exitAmbient();
   renderOverlay();
@@ -724,7 +728,7 @@ async function speak(text) {
     if (!isDemo()) {
       try {
         const t0 = Date.now();
-        const r = await Promise.race([apiPost('tts', { text: String(text).slice(0, 300) }), new Promise((_, ko) => setTimeout(() => ko(new Error('tiempo')), 12000))]);
+        const r = await Promise.race([apiPost('tts', { text: String(text).slice(0, 500) }), new Promise((_, ko) => setTimeout(() => ko(new Error('tiempo')), 12000))]);
         const bin = atob(r.audio), u8 = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         buf = await actx.decodeAudioData(u8.buffer);
@@ -743,6 +747,7 @@ async function speak(text) {
     MES.src = src;
     // Mientras habla, Jarvis no escucha la palabra de activación (evita que se oiga a sí mismo).
     JV.mute = Date.now() + buf.duration * 1000 + 400;
+    return buf.duration * 1000;
   } catch (e) { /* sin voz */ }
 }
 function openVoice() {
@@ -795,11 +800,20 @@ async function runCommand(text) {
   try { reply = await handleCommand(text); } catch (e) { reply = 'Ups, algo falló: ' + (e.message || e); }
   if (S.ui.sheet && S.ui.sheet.kind === 'voice') { S.ui.sheet.reply = reply; renderOverlay(); }
   // Acciones: pitido de confirmación (rápido). Preguntas (hora, clima, agenda…): respuesta hablada.
+  const viaBrain = BR.via; BR.via = false;
+  let hold = sh && sh.jarvis ? 3000 : 4500;
   if (reply === 'Cancelado.' || /^No te entend/.test(reply)) { /* sin sonido: evita hablar ante activaciones accidentales */ }
-  else if (/^(Agregu[eé]|Timer de|Alarma para|Anotado|Listo|Tach[eé]|Activando|Agend[eé])/.test(reply)) { if (!/apagu[eé]/.test(reply)) { unlockAudio(); beep(); } }
-  else speak(reply);
+  else if (!viaBrain && /^(Agregu[eé]|Timer de|Alarma para|Anotado|Listo|Tach[eé]|Activando|Agend[eé])/.test(reply)) { if (!/apagu[eé]/.test(reply)) { unlockAudio(); beep(); } }
+  else {
+    hold = Math.max(hold, 2500 + reply.length * 75);
+    const follow = viaBrain && /\?\s*$/.test(reply);
+    speak(reply).then(d => {
+      // Si Jarvis terminó con una pregunta, vuelve a escuchar sin decir "Hey Jarvis".
+      if (follow && d && sh && sh.jarvis) setTimeout(() => { if (JV.state === 'wake' && !S.ui.ring) jvHeard(); }, d + 250);
+    });
+  }
   clearTimeout(runCommand._t);
-  runCommand._t = setTimeout(() => { if (S.ui.sheet && S.ui.sheet.kind === 'voice' && S.ui.sheet.phase === 'done') closeSheet(); }, sh && sh.jarvis ? 3000 : 4500);
+  runCommand._t = setTimeout(() => { if (S.ui.sheet && S.ui.sheet.kind === 'voice' && S.ui.sheet.phase === 'done') closeSheet(); }, hold);
   if (sh && sh.jarvis) jvLog('respuesta', reply);
 }
 
@@ -844,7 +858,79 @@ function findItem(list, what) {
   const open = list.filter(x => !x.done);
   return open.find(x => norm(x.title) === norm(what)) || open.find(x => w.length && w.every(k => norm(x.title).includes(k))) || open.find(x => w.length && w.some(k => k.length > 3 && norm(x.title).includes(k)));
 }
+/* ---------------------------- Cerebro de Jarvis ----------------------------
+ * El texto dictado va al servidor (acción 'ask') junto con el estado de la casa. Gemini devuelve
+ * qué decir y qué acciones ejecutar. Si falla o no hay conexión, se usan las reglas locales (handleLocal). */
+const BR = { hist: [], last: 0, via: false };
+function brainCtx() {
+  const now = new Date(), w = S.weather, ev = [];
+  for (let i = 0; i < 7; i++) {
+    const k = ymd(addDays(now, i));
+    eventsOn(k).forEach(e => { if (ev.length < 40) ev.push({ dia: k, hora: e.allDay ? 'todo el día' : hm(new Date(e.start)), titulo: e.title }); });
+  }
+  return {
+    ahora: ymd(now) + ' ' + hm(now) + ' (' + DL[now.getDay()] + ')',
+    lugar: S.settings.place || '',
+    clima: w ? { temp: w.temp, estado: WMO(w.code)[0], max: w.max, min: w.min, lluvia_hoy: w.rain ? w.rain[0] : null,
+      proximos: (w.daily || []).slice(0, 4).map((x, i) => ({ dia: ymd(addDays(now, i + 1)), estado: WMO(x.c)[0], max: x.hi, min: x.lo, lluvia: x.p })) } : null,
+    agenda: ev,
+    tareas: S.data.tasks.filter(x => !x.done).slice(0, 30).map(x => x.due ? { t: x.title, vence: x.due } : x.title),
+    compras: S.data.shop.filter(x => !x.done).slice(0, 40).map(x => x.title),
+    timers: S.timers.map(t => ({ id: t.id, nombre: t.label, faltan_seg: remaining(t), estado: t.st })),
+    alarmas: S.alarms.map(a => ({ id: a.id, hora: a.time, dias: a.days, activa: a.on })),
+    sonando: S.ui.ring ? S.ui.ring.title : null,
+    notas: 'En el dictado, "para", "pará", "parar", "detené", "cancelá" o "sacá" seguido de timer/alarma significa DETENERLO (timer_remove / alarm_remove), no es una pregunta.'
+  };
+}
+function applyBrainActions(acts) {
+  const page = n => { if (typeof goPage === 'function') goPage(n, true); };
+  (acts || []).forEach(a => {
+    try {
+      if (a.type === 'shop_add') { (a.items || []).forEach(x => addItem('shop', String(x))); S.ui.tab = 'compras'; }
+      else if (a.type === 'shop_done') (a.items || []).forEach(x => { const it = findItem(S.data.shop, String(x)); if (it) toggleItem('shop', it.id); });
+      else if (a.type === 'task_add') { addItem('tasks', String(a.title || ''), /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : null); S.ui.tab = 'tareas'; }
+      else if (a.type === 'task_done') (a.titles || []).forEach(x => { const it = findItem(S.data.tasks, String(x)); if (it) toggleItem('tasks', it.id); });
+      else if (a.type === 'timer_add') { const sec = Math.max(1, Math.min(86400, Math.round(+a.seconds || 0))); if (sec) addTimer(sec, cap(a.label || '') || undefined); }
+      else if (a.type === 'timer_remove') { S.timers = a.all ? [] : S.timers.filter(t => !(a.ids || []).includes(t.id)); saveTimers(); }
+      else if (a.type === 'alarm_add' && /^\d{1,2}:\d{2}$/.test(a.time || '')) {
+        const [h, m] = a.time.split(':').map(Number);
+        S.alarms.push({ id: 'a' + Date.now() + Math.random().toString(36).slice(2, 5), time: pad(h % 24) + ':' + pad(m % 60), label: 'Alarma', days: (a.days || []).filter(d => d >= 0 && d <= 6), on: true }); saveAlarms();
+      }
+      else if (a.type === 'alarm_remove') { S.alarms = a.all ? [] : S.alarms.filter(x => !(a.ids || []).includes(x.id)); saveAlarms(); }
+      else if (a.type === 'stop_ring') { if (S.ui.ring) stopRing(); }
+      else if (a.type === 'event_added') setTimeout(() => sync(), 1500);
+      else if (a.type === 'show') { const n = { inicio: 0, listas: 1, semana: 2, timers: 3 }[a.page]; if (n != null) { if (n === 0) S.ui.tab = 'agenda'; if (n === 1) S.ui.tab = 'tareas'; page(n); } }
+    } catch (e) { jvLog('accion error', a.type + ': ' + (e.message || e)); }
+  });
+  renderLists(); renderTimersCard(); renderHeader(); renderTabs();
+}
+async function askBrain(raw) {
+  if (Date.now() - BR.last > 180000) BR.hist = [];
+  const t0 = Date.now();
+  const r = await Promise.race([apiPost('ask', { text: raw, ctx: brainCtx(), hist: BR.hist }), new Promise((_, ko) => setTimeout(() => ko(new Error('tiempo agotado')), 14000))]);
+  jvLog('cerebro', { ms: Date.now() - t0, acciones: (r.actions || []).map(a => a.type).join(',') });
+  applyBrainActions(r.actions);
+  const reply = String(r.reply || '').trim();
+  if (reply) { BR.hist.push({ u: raw, a: reply }); if (BR.hist.length > 4) BR.hist.shift(); BR.last = Date.now(); }
+  return reply;
+}
 async function handleCommand(raw) {
+  const q = raw.toLowerCase().replace(/[¿?¡!.,]/g, ' ').replace(/\s+/g, ' ').trim();
+  BR.via = false;
+  if (/^(cancel[aá]r?|cancela|cancelalo|olvid[aá]lo|olvidate|dej[aá]lo|no importa|nada|ninguna|no)$/.test(q)) return 'Cancelado.';
+  // Algo está sonando: primero las reglas locales (apagan al instante, sin esperar a la nube).
+  if (S.ui.ring) { const r = await handleLocal(raw); if (!/^No te entend/.test(r)) return r; }
+  if (isDemo() || S.settings.brain === false) return handleLocal(raw);
+  try {
+    const reply = await askBrain(raw);
+    BR.via = true;
+    return reply || 'No te entendí.';
+  } catch (e) {
+    jvLog('cerebro error', String(e.message || e));
+    return handleLocal(raw);
+  }
+}
+async function handleLocal(raw) {
   let q = raw.toLowerCase().replace(/[¿?¡!.]/g, ' ').replace(/\s+/g, ' ').trim();
   const pm = q.match(/^(alexa|ok google|oye google|hey google|google|hey jarvis|oye jarvis|jarvis)\s*,?\s*/);
   if (pm) q = q.slice(pm[0].length);
@@ -1157,6 +1243,7 @@ function jvFeed(chunk) {
 }
 function jvHeard() {
   if (S.ui.ring) { stopRing(); jvLog('apagado por voz', ''); }
+  wakeScreen();
   S.lastInput = Date.now(); exitAmbient(); unlockAudio(); beep();
   JV.got = {}; clearTimeout(JV.pickT); jvLog('hey jarvis', +JV.score.toFixed(2));
   JV.recd = { chunks: [], speech: 0, quiet: 0 };
