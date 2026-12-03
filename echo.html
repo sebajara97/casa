@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0E13">
+<meta name="theme-color" content="#0A0C14">
 <title>Casa · Panel Echo</title>
 <script>window.CASA_BOOT = "__CASA_BOOT__";
 try { var _m = location.hash.match(/cfg=([A-Za-z0-9+\/=_-]+)/); if (_m && typeof window.CASA_BOOT !== 'object') window.CASA_BOOT = JSON.parse(decodeURIComponent(escape(atob(_m[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) {}
@@ -141,6 +141,67 @@ h3 { margin: 8px 0 0; font-size: 28px; font-weight: 600; color: var(--soft); }
 #toast { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%); background: #2A313C; padding: 16px 26px; border-radius: 18px; font-size: 24px; z-index: 12; opacity: 0; transition: opacity 250ms; pointer-events: none; }
 #toast.on { opacity: 1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ===================== Estilo "Aurora" (v2): gradientes estáticos =====================
+   Todo es pintura fija (sin animaciones continuas ni desenfoques): cero costo de GPU en reposo. */
+#stage { background: #0A0C14; }
+#stage::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+#stage[data-sky="night"]::before { background: radial-gradient(900px 620px at 0% 0%, rgba(124,92,255,.24), transparent 62%), radial-gradient(860px 620px at 100% 100%, rgba(30,110,255,.18), transparent 62%), linear-gradient(160deg, #0A0C14, #0B1020 60%, #0A0D16); }
+#stage[data-sky="dawn"]::before { background: radial-gradient(900px 620px at 0% 0%, rgba(255,140,90,.26), transparent 62%), radial-gradient(860px 620px at 100% 100%, rgba(150,110,255,.20), transparent 62%), linear-gradient(160deg, #16101C, #0F1424 60%, #0B0F1A); }
+#stage[data-sky="day"]::before { background: radial-gradient(900px 620px at 0% 0%, rgba(40,140,255,.30), transparent 62%), radial-gradient(860px 620px at 100% 100%, rgba(0,200,170,.16), transparent 62%), linear-gradient(160deg, #0B1322, #0C1A2C 60%, #0A111C); }
+#stage[data-sky="dusk"]::before { background: radial-gradient(900px 620px at 0% 0%, rgba(255,90,140,.24), transparent 62%), radial-gradient(860px 620px at 100% 100%, rgba(255,160,60,.16), transparent 62%), linear-gradient(160deg, #170F1E, #121226 60%, #0C0E18); }
+#track { position: relative; z-index: 1; }
+:root { --glass: linear-gradient(145deg, rgba(255,255,255,.085), rgba(255,255,255,.03)); --glassB: 1px solid rgba(255,255,255,.09); --grad: linear-gradient(120deg, #5B9BFF, #8F7BFF); --gradWarm: linear-gradient(120deg, #FFB86B, #FF7A9A); }
+#stage[data-sky="dawn"] { --grad: linear-gradient(120deg, #FF9D6B, #B58CFF); }
+#stage[data-sky="day"] { --grad: linear-gradient(120deg, #4FA8FF, #2FD6C0); }
+#stage[data-sky="dusk"] { --grad: linear-gradient(120deg, #FF7AA8, #FFB25B); }
+#clock { background: linear-gradient(180deg, #FFFFFF 30%, #B9CCFF); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 8px; }
+.left { gap: 16px; }
+#clock { font-size: 152px; letter-spacing: -3px; }
+#date { font-size: 32px; }
+.card { padding: 16px 24px; gap: 6px; }
+.card .big { font-size: 54px; }
+.wx { background: var(--glass); border: var(--glassB); border-radius: 28px; padding: 10px 24px; gap: 20px; }
+#wx-ic, #wx-ic svg { width: 64px; height: 64px; }
+#wx-temp { font-size: 58px; }
+#wx-desc { font-size: 24px; }
+.card, .right, .col, .fd, .tm, .wd, .peek { background: var(--glass); border: var(--glassB); }
+.right, .col { background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02)); }
+.cards { margin-top: 0; }
+.bar { background: rgba(255,255,255,.12); }
+.bar > div { background: var(--grad); }
+.peek { flex: 1; min-height: 0; overflow: hidden; border-radius: 28px; padding: 14px 24px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.peek .lbl { display: flex; align-items: baseline; justify-content: space-between; font-size: 22px; color: var(--muted); }
+.peek .lbl b { font-family: var(--display); font-weight: 500; font-size: 26px; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.peek .pi { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 500; min-height: 36px; }
+.peek .pi i { width: 16px; height: 16px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); flex-shrink: 0; }
+.peek .pi span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.peek .more { font-size: 20px; color: var(--dim); }
+.ev.next { background: linear-gradient(120deg, rgba(120,104,255,.38), rgba(62,150,255,.16)); border: 1px solid rgba(160,150,255,.35); }
+.ev .s { color: #C9D6FF; }
+.free { display: flex; align-items: center; gap: 18px; padding: 18px 22px; border-radius: 22px; background: linear-gradient(120deg, rgba(62,207,142,.20), rgba(62,207,142,.04)); border: 1px solid rgba(62,207,142,.25); font-size: 28px; color: var(--soft); }
+.free svg { color: var(--green); flex-shrink: 0; }
+.it.done .box { background: linear-gradient(135deg, #3ECF8E, #2FB8C8); }
+.box { border-color: rgba(255,255,255,.32); }
+.add input, .tin { background: rgba(0,0,0,.28); border-color: rgba(255,255,255,.12); }
+.btn.pri { background: var(--grad); color: #071019; font-size: 32px; }
+.btn, .rb { background: rgba(255,255,255,.09); }
+.fd.sun { background: linear-gradient(160deg, rgba(255,184,107,.26), rgba(255,255,255,.03)); }
+.fd.rain { background: linear-gradient(160deg, rgba(91,155,255,.28), rgba(255,255,255,.03)); }
+.fd .h { background: linear-gradient(180deg, #FFF, #C9D6FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.wk { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.wd { border-radius: 22px; padding: 12px 18px; gap: 4px; }
+.wd .dh { display: flex; justify-content: space-between; align-items: baseline; font-size: 22px; }
+.wd .dh span { font-size: 18px; color: var(--dim); font-weight: 500; }
+.wd .we { font-size: 22px; }
+.pre { background: var(--glass); border: var(--glassB); }
+.pre:active, .card:active, .peek:active { background: rgba(255,255,255,.14); }
+.sw[aria-checked="true"] { background: linear-gradient(120deg, #3ECF8E, #2FB8C8); }
+#mic { background: var(--grad); color: #071019; }
+#dots button { background: rgba(255,255,255,.28); }
+#dots button[aria-current="true"] { background: var(--grad); }
+.vs { background: linear-gradient(to top, rgba(8,10,18,.98) 55%, rgba(8,10,18,0)); }
+.vs .glow { background: linear-gradient(90deg, #5B9BFF, #B58CFF, #7FD1FF, #5B9BFF); }
 </style>
 </head>
 <body>
@@ -150,6 +211,7 @@ h3 { margin: 8px 0 0; font-size: 28px; font-weight: 600; color: var(--soft); }
       <div class="left">
         <div><div id="clock">--:--</div><div id="date"></div></div>
         <div class="wx"><div id="wx-ic" aria-hidden="true"></div><div><div id="wx-temp">--°</div><div id="wx-desc"></div></div></div>
+        <button class="peek" id="peek" data-act="go" data-arg="1"></button>
         <div class="cards" id="home-cards"></div>
       </div>
       <div class="right">
@@ -1222,6 +1284,8 @@ function renderHeader() {
   const d = new Date();
   $('date').textContent = DL[d.getDay()] + ' ' + d.getDate() + ' de ' + MO[d.getMonth()];
   $('status').textContent = syncText();
+  const h = d.getHours(), sky = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
+  const st = $('stage'); if (st.dataset.sky !== sky) st.dataset.sky = sky;
   renderHomeCards();
 }
 function renderWeather() {
@@ -1234,7 +1298,7 @@ function renderWeather() {
   const days = [{ c: w.code, hi: w.max, lo: w.min, p: w.rain ? w.rain[0] : null, lbl: 'Hoy' }].concat((w.daily || []).slice(0, 4).map((x, i) => ({ c: x.c, hi: x.hi, lo: x.lo, p: x.p, lbl: i === 0 ? 'Mañana' : DS[addDays(t, i + 1).getDay()] })));
   $('fc').innerHTML = days.map(x => {
     const k = WMO(x.c)[1], col = k === 'sun' ? 'var(--orange)' : (k === 'rain' || k === 'storm') ? 'var(--blue)' : 'var(--soft)';
-    return '<div class="fd"><span class="d">' + x.lbl + '</span><span style="color:' + col + '">' + ic(k, 52, 1.6) + '</span><span class="h">' + x.hi + '°</span><span class="l">' + x.lo + '°</span>' + (x.p != null ? '<span class="p">' + x.p + '% lluvia</span>' : '') + '</div>';
+    return '<div class="fd ' + (k === 'sun' ? 'sun' : (k === 'rain' || k === 'storm') ? 'rain' : '') + '"><span class="d">' + x.lbl + '</span><span style="color:' + col + '">' + ic(k, 52, 1.6) + '</span><span class="h">' + x.hi + '°</span><span class="l">' + x.lo + '°</span>' + (x.p != null ? '<span class="p">' + x.p + '% lluvia</span>' : '') + '</div>';
   }).join('');
   $('fc-meta').textContent = S.settings.place || '';
 }
@@ -1247,17 +1311,17 @@ function renderAgenda() {
   const now = new Date(), today = ymd(now), tom = ymd(addDays(now, 1));
   const ev = eventsOn(today).filter(e => e.allDay || new Date(e.end || e.start) > now);
   const nextIdx = ev.findIndex(e => !e.allDay);
-  $('today').innerHTML = ev.slice(0, 4).map((e, i) => evRow(e, i === nextIdx)).join('') || '<div class="empty">No te quedan eventos hoy.</div>';
+  const shown = ev.slice(0, 4);
+  $('today').innerHTML = shown.map((e, i) => evRow(e, i === nextIdx)).join('') || '<div class="free">' + ic('check', 34, 2.6) + '<span>Nada más por hoy. ¡Día libre!</span></div>';
   $('today-meta').textContent = ev.length ? ev.length + (ev.length === 1 ? ' evento' : ' eventos') : '';
   const et = eventsOn(tom);
-  $('tom').innerHTML = et.slice(0, 2).map(e => evRow(e, false)).join('') || '<div class="empty">Nada agendado.</div>';
+  $('tom').innerHTML = et.slice(0, Math.max(2, 5 - Math.max(1, shown.length))).map(e => evRow(e, false)).join('') || '<div class="empty">Nada agendado.</div>';
   // Semana: los 6 días siguientes a mañana
   let html = '';
   for (let i = 1; i <= 6; i++) {
     const d = addDays(now, i), key = ymd(d), list = eventsOn(key);
-    html += '<div class="wd"><div class="dh">' + (i === 1 ? 'Mañana' : DL[d.getDay()] + ' ' + d.getDate()) + '</div>' +
-      (list.slice(0, 2).map(e => '<div class="we"><b>' + (e.allDay ? '•' : hm(new Date(e.start))) + '</b>' + esc(e.title) + '</div>').join('') || '<div class="none">Libre</div>') +
-      (list.length > 2 ? '<div class="none">+' + (list.length - 2) + ' más</div>' : '') + '</div>';
+    html += '<div class="wd"><div class="dh">' + (i === 1 ? 'Mañana' : DL[d.getDay()] + ' ' + d.getDate()) + (list.length > 2 ? '<span>+' + (list.length - 2) + ' más</span>' : '') + '</div>' +
+      (list.slice(0, 2).map(e => '<div class="we"><b>' + (e.allDay ? '•' : hm(new Date(e.start))) + '</b>' + esc(e.title) + '</div>').join('') || '<div class="none">Libre</div>') + '</div>';
   }
   $('week').innerHTML = html;
 }
@@ -1276,6 +1340,12 @@ function renderLists() {
   const kt = JSON.stringify(t.map(x => [x.id, x.title, x.done, x.due])), ks = JSON.stringify(s.map(x => [x.id, x.title, x.done]));
   if (kt !== UI.kt) { UI.kt = kt; $('tasks').innerHTML = listHtml('tasks', t); }
   if (ks !== UI.ks) { UI.ks = ks; $('shop').innerHTML = listHtml('shop', s); }
+  if (kt + ks !== UI.kp) {
+    UI.kp = kt + ks;
+    const pt = sortItems(t).filter(x => !x.done), ps = s.filter(x => !x.done).length, top = pt.slice(0, 3);
+    $('peek').innerHTML = '<span class="lbl"><span>Pendientes</span><b>' + pt.length + (pt.length === 1 ? ' tarea' : ' tareas') + (ps ? ' · ' + ps + ' compras' : '') + '</b></span>' +
+      (top.map(x => '<span class="pi"><i></i><span>' + esc(x.title) + '</span></span>').join('') || '<span class="pi" style="color:var(--muted)">Todo al día</span>');
+  }
   const tl = t.filter(x => !x.done).length, sl = s.filter(x => !x.done).length;
   $('t-meta').textContent = tl + (tl === 1 ? ' pendiente' : ' pendientes');
   $('s-meta').textContent = sl + ' por comprar';
